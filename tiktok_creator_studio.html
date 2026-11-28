@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creator Queue | ตารางจัดการขอสินค้า & คิวถ่าย TikTok</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Prompt & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        charcoal: {
+                            950: '#0a0b0e',
+                            900: '#0f1115',
+                            850: '#14171f',
+                            800: '#181a20',
+                            750: '#1f222b',
+                            700: '#282c37',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Dark Scrollbar */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f1115;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #282c37;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #383e4d;
+        }
+
+        /* Subtle Micro-sway / Breathing Animation on Table Rows (Very gentle, non-dizzying) */
+        @keyframes rowMicroMotion {
+            0%, 100% {
+                transform: translateX(0px) translateY(0px);
+            }
+            35% {
+                transform: translateX(1.5px) translateY(-0.6px);
+            }
+            70% {
+                transform: translateX(-1.2px) translateY(0.6px);
+            }
+        }
+
+        .row-animate {
+            animation: rowMicroMotion 5.5s ease-in-out infinite;
+        }
+
+        /* Staggered delays so rows feel organic and alive */
+        tbody tr:nth-child(2n) .row-animate {
+            animation-delay: -1.3s;
+            animation-duration: 6.1s;
+        }
+        tbody tr:nth-child(3n) .row-animate {
+            animation-delay: -2.7s;
+            animation-duration: 5.8s;
+        }
+        tbody tr:nth-child(4n) .row-animate {
+            animation-delay: -4.1s;
+            animation-duration: 6.5s;
+        }
+
+        /* Pause animation immediately on hover or drag for crisp clicking/editing */
+        tbody tr:hover .row-animate,
+        tbody tr:focus-within .row-animate,
+        tbody tr.dragging .row-animate {
+            animation-play-state: paused;
+            transform: none !important;
+        }
+
+        /* Drag & Drop Row Visual Feedback */
+        tr.dragging {
+            opacity: 0.45;
+            background-color: #1f222b !important;
+        }
+
+        tr.drag-over-top td {
+            border-top: 2px solid #38bdf8 !important;
+        }
+
+        tr.drag-over-bottom td {
+            border-bottom: 2px solid #38bdf8 !important;
+        }
+
+        /* Clean custom select dropdowns */
+        select.pill-select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+        }
+    </style>
+</head>
+<body class="bg-charcoal-900 text-zinc-100 min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-charcoal-900/90 backdrop-blur-md border-b border-charcoal-700/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 py-3 flex items-center justify-between gap-4">
+            <!-- Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-charcoal-800 border border-charcoal-700 flex items-center justify-center shadow-inner">
+                    <i data-lucide="table-properties" class="w-4 h-4 text-sky-400"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white">Creator Queue</h1>
+                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-charcoal-800 text-zinc-400 border border-charcoal-700">Affiliate Workflow</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 hidden sm:block">จัดการรายการขอสินค้าจากร้าน • อัปเดตคิวถ่ายและตัดต่อในตารางเดียว</p>
+                </div>
+            </div>
+
+            <!-- Header Actions -->
+            <div class="flex items-center gap-2">
+                <!-- Toggle Row Animation -->
+                <button onclick="toggleAnimations()" title="เปิด/ปิด อนิเมชั่นขยับเบาๆ ในตาราง"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-charcoal-800 hover:bg-charcoal-750 border border-charcoal-700 text-xs font-medium text-zinc-300 transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                    <span class="hidden sm:inline" id="animBtnText">อนิเมชั่น: เปิด</span>
+                </button>
+
+                <!-- Backup / Export-Import Menu -->
+                <div class="relative">
+                    <button onclick="toggleBackupMenu()" title="สำรอง / นำเข้าข้อมูล"
+                        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-charcoal-800 hover:bg-charcoal-750 border border-charcoal-700 text-xs font-medium text-zinc-300 transition">
+                        <i data-lucide="database" class="w-3.5 h-3.5 text-zinc-400"></i>
+                        <span class="hidden md:inline">สำรองข้อมูล</span>
+                    </button>
+                    <div id="backupMenu" class="hidden absolute right-0 mt-2 w-52 rounded-xl bg-charcoal-800 border border-charcoal-700 shadow-2xl py-1.5 z-50">
+                        <button onclick="exportData()" class="w-full px-3.5 py-2 text-left text-xs text-zinc-200 hover:bg-charcoal-750 flex items-center gap-2">
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i> บันทึกไฟล์สำรอง (.json)
+                        </button>
+                        <label class="w-full px-3.5 py-2 text-left text-xs text-zinc-200 hover:bg-charcoal-750 flex items-center gap-2 cursor-pointer">
+                            <i data-lucide="upload" class="w-3.5 h-3.5 text-emerald-400"></i> นำเข้าไฟล์สำรอง (.json)
+                            <input type="file" accept=".json" onchange="importData(event)" class="hidden">
+                        </label>
+                        <div class="my-1 border-t border-charcoal-700"></div>
+                        <button onclick="resetDemoData()" class="w-full px-3.5 py-2 text-left text-xs text-rose-400 hover:bg-charcoal-750 flex items-center gap-2">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> รีเซ็ตเป็นข้อมูลตัวอย่าง
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+
+        <!-- Compact KPI Summary Strip -->
+        <section id="kpiStrip" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <!-- Populated via JS -->
+        </section>
+
+        <!-- Quick Add Bar (Fast Data Entry right above table) -->
+        <section class="bg-charcoal-800 border border-charcoal-700 rounded-2xl p-3 shadow-lg shadow-black/20">
+            <form id="quickAddForm" onsubmit="handleQuickAdd(event)" class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+                
+                <!-- Image Upload Thumbnail Button -->
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <label title="อัปโหลดรูปสินค้า" class="relative w-10 h-10 rounded-xl bg-charcoal-900 border border-dashed border-charcoal-700 hover:border-sky-500/60 flex items-center justify-center cursor-pointer overflow-hidden transition group shrink-0">
+                        <img id="quickImgPreview" src="" alt="" class="w-full h-full object-cover hidden">
+                        <i id="quickImgIcon" data-lucide="image-plus" class="w-4 h-4 text-zinc-400 group-hover:text-sky-400 transition"></i>
+                        <input type="file" id="quickImgFile" accept="image/*" onchange="handleQuickImageUpload(event)" class="hidden">
+                    </label>
+                    <span class="text-xs text-zinc-400 lg:hidden">แตะไอคอนเพื่อเลือกรูปสินค้า</span>
+                </div>
+
+                <!-- Product Name Input -->
+                <div class="flex-1 min-w-[180px]">
+                    <input type="text" id="quickName" required placeholder="+ พิมพ์ชื่อสินค้าที่ขอ / เตรียมถ่าย..." 
+                        class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-sky-500/70 transition">
+                </div>
+
+                <!-- Shop / Brand Name Input -->
+                <div class="w-full lg:w-44 shrink-0">
+                    <input type="text" id="quickShop" placeholder="ชื่อร้านค้า / แบรนด์" 
+                        class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-sky-500/70 transition">
+                </div>
+
+                <!-- Initial Request Status -->
+                <div class="w-full lg:w-40 shrink-0">
+                    <select id="quickReqStatus" aria-label="สถานะขอสินค้า"
+                        class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-xs sm:text-sm text-zinc-200 focus:outline-none focus:border-sky-500/70 transition">
+                        <option value="requested" selected>📩 ขอสินค้าแล้ว</option>
+                        <option value="approved">🚚 ร้านอนุมัติ/ส่งแล้ว</option>
+                        <option value="received">📦 ได้รับของแล้ว</option>
+                        <option value="rejected">🚫 ถูกปฏิเสธ</option>
+                    </select>
+                </div>
+
+                <!-- Initial Production Status -->
+                <div class="w-full lg:w-36 shrink-0">
+                    <select id="quickProdStatus" aria-label="สถานะถ่าย/ตัด"
+                        class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-xs sm:text-sm text-zinc-200 focus:outline-none focus:border-sky-500/70 transition">
+                        <option value="waiting" selected>⏳ รอของ</option>
+                        <option value="ready">🎬 เตรียมถ่าย</option>
+                        <option value="filming">🎥 กำลังถ่าย</option>
+                        <option value="editing">✂️ กำลังตัด</option>
+                        <option value="done">✅ เสร็จสิ้น</option>
+                        <option value="cancelled">❌ ยกเลิก</option>
+                    </select>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" 
+                    class="px-4 py-2 rounded-xl bg-zinc-100 hover:bg-white text-charcoal-950 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 shrink-0 shadow-md transition active:scale-95">
+                    <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                    <span>เพิ่มลงตาราง</span>
+                </button>
+            </form>
+        </section>
+
+        <!-- Filter Pills & Search Toolbar -->
+        <section class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <!-- Quick Workflow Filter Pills -->
+            <div id="filterTabs" class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Search Input -->
+            <div class="relative w-full md:w-64 shrink-0">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="searchInput" oninput="renderTable()" placeholder="ค้นหาชื่อสินค้า หรือชื่อร้าน..." 
+                    class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-charcoal-800 border border-charcoal-700 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-500 transition">
+            </div>
+        </section>
+
+        <!-- Main Compact Workflow Table -->
+        <section class="bg-charcoal-800 border border-charcoal-700/90 rounded-2xl overflow-hidden shadow-xl shadow-black/25">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-charcoal-850/90 border-b border-charcoal-700 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                            <th class="py-3 pl-3.5 pr-2 w-16 text-center">ลำดับ</th>
+                            <th class="py-3 px-2 w-14">รูป</th>
+                            <th class="py-3 px-3 min-w-[210px]">ชื่อสินค้า / ร้านค้า & โน้ต</th>
+                            <th class="py-3 px-3 w-44">สถานะขอสินค้า</th>
+                            <th class="py-3 px-3 w-40">สถานะถ่าย / ตัด</th>
+                            <th class="py-3 pl-2 pr-4 w-24 text-right">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-charcoal-700/60 text-xs sm:text-sm">
+                        <!-- Rows rendered dynamically -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State inside table container -->
+            <div id="emptyState" class="hidden flex-col items-center justify-center py-14 px-4 text-center">
+                <div class="w-12 h-12 rounded-xl bg-charcoal-850 border border-charcoal-700 flex items-center justify-center mb-3">
+                    <i data-lucide="inbox" class="w-6 h-6 text-zinc-500"></i>
+                </div>
+                <p class="text-sm font-medium text-zinc-300">ไม่พบรายการสินค้าในหมวดนี้</p>
+                <p class="text-xs text-zinc-500 mt-1">พิมพ์ชื่อสินค้าในช่องด้านบนเพื่อเพิ่มรายการใหม่ได้ทันที</p>
+            </div>
+
+            <!-- Subtle Table Footer Hint -->
+            <div class="bg-charcoal-850/60 border-t border-charcoal-700/70 px-4 py-2.5 flex items-center justify-between text-[11px] text-zinc-500">
+                <div class="flex items-center gap-1.5">
+                    <i data-lucide="grip-vertical" class="w-3.5 h-3.5 text-zinc-500"></i>
+                    <span>ลากที่ไอคอนจุดด้านซ้ายเพื่อสลับลำดับคิว • คลิกที่ชื่อหรือสถานะเพื่อแก้ไขได้ทันที</span>
+                </div>
+                <span id="tableCountLabel" class="font-medium text-zinc-400">0 รายการ</span>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Full Edit / Details Modal -->
+    <div id="editModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-charcoal-800 border border-charcoal-700 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-charcoal-700 flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-white">แก้ไขรายละเอียดสินค้า</h2>
+                <button onclick="closeEditModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-charcoal-700 transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleEditSubmit(event)" class="p-5 space-y-4">
+                <input type="hidden" id="editId">
+
+                <!-- Compact Image Upload/Preview -->
+                <div class="flex items-center gap-3.5">
+                    <div class="w-16 h-16 rounded-xl bg-charcoal-900 border border-charcoal-700 overflow-hidden shrink-0 flex items-center justify-center">
+                        <img id="editImgPreview" src="" alt="" class="w-full h-full object-cover hidden">
+                        <i id="editImgPlaceholder" data-lucide="image" class="w-5 h-5 text-zinc-600"></i>
+                    </div>
+                    <div class="flex-1 space-y-1.5">
+                        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-charcoal-750 hover:bg-charcoal-700 border border-charcoal-600/50 text-xs font-medium text-zinc-200 cursor-pointer transition">
+                            <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-sky-400"></i>
+                            <span>เปลี่ยนรูปภาพ</span>
+                            <input type="file" id="editImgFile" accept="image/*" onchange="handleModalImageUpload(event)" class="hidden">
+                        </label>
+                        <input type="url" id="editImgUrl" oninput="handleModalUrlInput(this.value)" placeholder="หรือวางลิงก์รูปภาพ (URL)..."
+                            class="w-full px-2.5 py-1.5 rounded-lg bg-charcoal-900 border border-charcoal-700 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-500">
+                    </div>
+                </div>
+
+                <!-- Product Name -->
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">ชื่อสินค้า <span class="text-rose-400">*</span></label>
+                    <input type="text" id="editName" required
+                        class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-sm text-white focus:outline-none focus:border-sky-500/70">
+                </div>
+
+                <!-- Shop Name -->
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">ชื่อร้านค้า / แบรนด์</label>
+                    <input type="text" id="editShop" placeholder="เช่น Official Store, ชื่อร้านใน TikTok..."
+                        class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-sm text-white focus:outline-none focus:border-sky-500/70">
+                </div>
+
+                <!-- Two Status Dropdowns -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-400 mb-1">สถานะขอสินค้า</label>
+                        <select id="editReqStatus" class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-xs text-white focus:outline-none focus:border-sky-500/70">
+                            <option value="requested">ขอสินค้าแล้ว</option>
+                            <option value="approved">ร้านอนุมัติ/ส่งแล้ว</option>
+                            <option value="received">ได้รับของแล้ว</option>
+                            <option value="rejected">ถูกปฏิเสธ</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-zinc-400 mb-1">สถานะถ่าย / ตัด</label>
+                        <select id="editProdStatus" class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-xs text-white focus:outline-none focus:border-sky-500/70">
+                            <option value="waiting">รอของ</option>
+                            <option value="ready">เตรียมถ่าย</option>
+                            <option value="filming">กำลังถ่าย</option>
+                            <option value="editing">กำลังตัด</option>
+                            <option value="done">เสร็จสิ้น</option>
+                            <option value="cancelled">ยกเลิก</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Note / Script Idea -->
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">โน้ต / ไอเดียคอนเทนต์ / ลิงก์ตะกร้า</label>
+                    <textarea id="editNote" rows="2" placeholder="เช่น คลิปสั้น 15 วิ โชว์จุดเด่นเรื่องกันน้ำ, หรือวางลิงก์สินค้า..."
+                        class="w-full px-3 py-2 rounded-xl bg-charcoal-900 border border-charcoal-700 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-sky-500/70"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl bg-charcoal-750 hover:bg-charcoal-700 text-xs font-medium text-zinc-300 transition">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-zinc-100 hover:bg-white text-charcoal-950 text-xs font-semibold shadow-md transition">
+                        บันทึกการแก้ไข
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Image Lightbox Preview Modal -->
+    <div id="imageLightbox" onclick="closeLightbox()" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out">
+        <div class="relative max-w-lg w-full bg-charcoal-800 border border-charcoal-700 rounded-2xl p-2 shadow-2xl" onclick="event.stopPropagation()">
+            <img id="lightboxImg" src="" alt="" class="w-full max-h-[70vh] object-contain rounded-xl bg-charcoal-950">
+            <div class="pt-2.5 pb-1 px-2 flex items-center justify-between">
+                <span id="lightboxCaption" class="text-xs font-medium text-zinc-200 truncate"></span>
+                <button onclick="closeLightbox()" class="px-2.5 py-1 rounded-lg bg-charcoal-750 hover:bg-charcoal-700 text-xs text-zinc-300">ปิด</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="bg-charcoal-800 border border-charcoal-600 text-zinc-100 px-3.5 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 text-xs font-medium">
+            <i id="toastIcon" data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toastMessage">บันทึกเรียบร้อย</span>
+        </div>
+    </div>
+
+    <script>
+        // --- Status Definitions ---
+        const REQUEST_STATUS = {
+            requested: {
+                label: 'ขอสินค้าแล้ว',
+                dot: 'bg-amber-400',
+                badge: 'bg-amber-500/10 text-amber-300 border-amber-500/25 hover:bg-amber-500/20'
+            },
+            approved: {
+                label: 'ร้านอนุมัติ/ส่งแล้ว',
+                dot: 'bg-sky-400',
+                badge: 'bg-sky-500/10 text-sky-300 border-sky-500/25 hover:bg-sky-500/20'
+            },
+            received: {
+                label: 'ได้รับของแล้ว',
+                dot: 'bg-emerald-400',
+                badge: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25 hover:bg-emerald-500/20'
+            },
+            rejected: {
+                label: 'ถูกปฏิเสธ',
+                dot: 'bg-rose-400',
+                badge: 'bg-rose-500/10 text-rose-300 border-rose-500/25 hover:bg-rose-500/20'
+            }
+        };
+
+        const PROD_STATUS = {
+            waiting: {
+                label: 'รอของ',
+                dot: 'bg-zinc-400',
+                badge: 'bg-zinc-500/15 text-zinc-300 border-zinc-500/25 hover:bg-zinc-500/25'
+            },
+            ready: {
+                label: 'เตรียมถ่าย',
+                dot: 'bg-cyan-400',
+                badge: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/25 hover:bg-cyan-500/20'
+            },
+            filming: {
+                label: 'กำลังถ่าย',
+                dot: 'bg-purple-400 animate-pulse',
+                badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30 hover:bg-purple-500/25'
+            },
+            editing: {
+                label: 'กำลังตัด',
+                dot: 'bg-orange-400',
+                badge: 'bg-orange-500/10 text-orange-300 border-orange-500/25 hover:bg-orange-500/20'
+            },
+            done: {
+                label: 'เสร็จสิ้น',
+                dot: 'bg-emerald-400',
+                badge: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25 hover:bg-emerald-500/20'
+            },
+            cancelled: {
+                label: 'ยกเลิก',
+                dot: 'bg-rose-500',
+                badge: 'bg-rose-500/10 text-rose-300/80 border-rose-500/20 hover:bg-rose-500/20'
+            }
+        };
+
+        const STORAGE_KEY = 'tiktok_affiliate_table_v2';
+        const ANIM_KEY = 'tiktok_affiliate_table_anim_v2';
+
+        // --- App State ---
+        let items = [];
+        let activeFilter = 'all';
+        let animationsEnabled = true;
+        let quickAddBase64 = '';
+        let modalEditBase64 = '';
+        let draggedId = null;
+
+        // --- Default Sample Data ---
+        const DEFAULT_ITEMS = [
+            {
+                id: 'row-1',
+                name: 'ขาตั้งกล้องแม่เหล็ก MagSafe พกพา',
+                shop: 'Ulanzi Thailand Official',
+                reqStatus: 'received',
+                prodStatus: 'ready',
+                note: 'ถ่ายเทียบมุมตั้งโต๊ะ vs ติดแฮนด์รถ',
+                image: 'https://images.unsplash.com/photo-1586208958839-06c17cacdf08?auto=format&fit=crop&w=300&q=80'
+            },
+            {
+                id: 'row-2',
+                name: 'ไมค์ไร้สายตัดเสียงรบกวน (ถ่ายนอกสถานที่)',
+                shop: 'Boya Store TH',
+                reqStatus: 'received',
+                prodStatus: 'filming',
+                note: 'ทดสอบพูดตอนขี่รถลมแรงๆ',
+                image: 'https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&w=300&q=80'
+            },
+            {
+                id: 'row-3',
+                name: 'ไฟ LED พกพา RGB ติดหัวกล้อง',
+                shop: 'SmallRig Official',
+                reqStatus: 'received',
+                prodStatus: 'editing',
+                note: 'ตัดจังหวะเปลี่ยนสีตามบีทเพลง',
+                image: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=300&q=80'
+            },
+            {
+                id: 'row-4',
+                name: 'กระเป๋าคาดเอวสายไบเกอร์กันน้ำ',
+                shop: 'Motowolf Rider Shop',
+                reqStatus: 'approved',
+                prodStatus: 'waiting',
+                note: 'ร้านส่งของแล้ว รอขนส่งถึงพรุ่งนี้',
+                image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=300&q=80'
+            },
+            {
+                id: 'row-5',
+                name: 'สเปรย์เคลือบแก้วหมวกกันน็อคกันน้ำเกาะ',
+                shop: 'BikerCare Studio',
+                reqStatus: 'requested',
+                prodStatus: 'waiting',
+                note: 'กดขอตัวอย่างฟรีไปเมื่อวาน รอร้านอนุมัติ',
+                image: ''
+            },
+            {
+                id: 'row-6',
+                name: 'กล้องติดหมวกกันน็อค 4K รุ่นประหยัด',
+                shop: 'GadgetAuto Mall',
+                reqStatus: 'rejected',
+                prodStatus: 'cancelled',
+                note: 'ร้านแจ้งโควต้าตัวอย่างหมด ลองขอร้านอื่นแทน',
+                image: ''
+            }
+        ];
+
+        // --- Init ---
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderAll();
+
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('backupMenu');
+                if (!e.target.closest('#backupMenu') && !e.target.closest('button[onclick="toggleBackupMenu()"]')) {
+                    menu.classList.add('hidden');
+                }
+            });
+        });
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    items = JSON.parse(saved);
+                } else {
+                    items = [...DEFAULT_ITEMS];
+                    saveState();
+                }
+
+                const animSaved = localStorage.getItem(ANIM_KEY);
+                if (animSaved !== null) {
+                    animationsEnabled = animSaved === 'true';
+                    document.getElementById('animBtnText').textContent = animationsEnabled ? 'อนิเมชั่น: เปิด' : 'อนิเมชั่น: ปิด';
+                }
+            } catch (e) {
+                items = [...DEFAULT_ITEMS];
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+            } catch (e) {
+                showToast('พื้นที่จัดเก็บเต็ม รูปภาพอาจใหญ่เกินไป', 'alert-circle', 'text-rose-400');
+            }
+        }
+
+        function renderAll() {
+            renderKPIs();
+            renderFilterTabs();
+            renderTable();
+            lucide.createIcons();
+        }
+
+        // --- Render Top KPI Strip ---
+        function renderKPIs() {
+            const total = items.length;
+            const pendingReq = items.filter(i => i.reqStatus === 'requested' || i.reqStatus === 'approved').length;
+            const readyToShoot = items.filter(i => i.prodStatus === 'ready' || i.prodStatus === 'filming').length;
+            const editing = items.filter(i => i.prodStatus === 'editing').length;
+            const done = items.filter(i => i.prodStatus === 'done').length;
+
+            const kpis = [
+                { label: 'รายการทั้งหมด', value: total, icon: 'layers', color: 'text-zinc-200', bg: 'bg-charcoal-800' },
+                { label: 'รอร้านอนุมัติ / ส่งของ', value: pendingReq, icon: 'send', color: 'text-amber-400', bg: 'bg-charcoal-800' },
+                { label: 'พร้อมถ่าย / กำลังถ่าย', value: readyToShoot, icon: 'video', color: 'text-sky-400', bg: 'bg-charcoal-800' },
+                { label: 'กำลังตัดต่อ', value: editing, icon: 'scissors', color: 'text-orange-400', bg: 'bg-charcoal-800' },
+                { label: 'เสร็จสิ้นแล้ว', value: done, icon: 'check-circle-2', color: 'text-emerald-400', bg: 'bg-charcoal-800' }
+            ];
+
+            document.getElementById('kpiStrip').innerHTML = kpis.map(k => `
+                <div class="${k.bg} border border-charcoal-700/80 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-zinc-400">${k.label}</p>
+                        <p class="text-lg font-semibold ${k.color} leading-tight mt-0.5">${k.value}</p>
+                    </div>
+                    <div class="w-8 h-8 rounded-lg bg-charcoal-850 border border-charcoal-700/70 flex items-center justify-center">
+                        <i data-lucide="${k.icon}" class="w-4 h-4 ${k.color}"></i>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- Render Filter Tabs ---
+        function renderFilterTabs() {
+            const filters = [
+                { key: 'all', label: 'ทั้งหมด', count: items.length },
+                { key: 'req_pending', label: '📩 รอร้านตอบ/ส่ง', count: items.filter(i => i.reqStatus === 'requested' || i.reqStatus === 'approved').length },
+                { key: 'req_rejected', label: '🚫 ถูกปฏิเสธ', count: items.filter(i => i.reqStatus === 'rejected').length },
+                { key: 'prod_ready', label: '🎬 เตรียมถ่าย', count: items.filter(i => i.prodStatus === 'ready').length },
+                { key: 'prod_filming', label: '🎥 กำลังถ่าย', count: items.filter(i => i.prodStatus === 'filming').length },
+                { key: 'prod_editing', label: '✂️ กำลังตัด', count: items.filter(i => i.prodStatus === 'editing').length },
+                { key: 'prod_done', label: '✅ เสร็จสิ้น', count: items.filter(i => i.prodStatus === 'done').length }
+            ];
+
+            document.getElementById('filterTabs').innerHTML = filters.map(f => {
+                const isActive = activeFilter === f.key;
+                const cls = isActive
+                    ? 'bg-zinc-100 text-charcoal-950 font-semibold shadow-sm'
+                    : 'bg-charcoal-800 text-zinc-400 hover:text-zinc-200 hover:bg-charcoal-750 border border-charcoal-700/60';
+                return `
+                    <button onclick="setFilter('${f.key}')" class="px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition flex items-center gap-1.5 ${cls}">
+                        <span>${f.label}</span>
+                        <span class="text-[10px] px-1.5 rounded-full ${isActive ? 'bg-charcoal-900/15 text-charcoal-950' : 'bg-charcoal-900 text-zinc-400'}">${f.count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function setFilter(key) {
+            activeFilter = key;
+            renderFilterTabs();
+            renderTable();
+            lucide.createIcons();
+        }
+
+        // --- Render Compact Table Rows ---
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const emptyState = document.getElementById('emptyState');
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+
+            const filtered = items.filter(item => {
+                const matchSearch = item.name.toLowerCase().includes(query) || 
+                                    (item.shop && item.shop.toLowerCase().includes(query)) ||
+                                    (item.note && item.note.toLowerCase().includes(query));
+                if (!matchSearch) return false;
+
+                switch (activeFilter) {
+                    case 'req_pending': return item.reqStatus === 'requested' || item.reqStatus === 'approved';
+                    case 'req_rejected': return item.reqStatus === 'rejected';
+                    case 'prod_ready': return item.prodStatus === 'ready';
+                    case 'prod_filming': return item.prodStatus === 'filming';
+                    case 'prod_editing': return item.prodStatus === 'editing';
+                    case 'prod_done': return item.prodStatus === 'done';
+                    default: return true;
+                }
+            });
+
+            document.getElementById('tableCountLabel').textContent = `แสดง ${filtered.length} จาก ${items.length} รายการ`;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            emptyState.classList.remove('flex');
+
+            tbody.innerHTML = filtered.map(item => {
+                const globalIdx = items.findIndex(i => i.id === item.id) + 1;
+                const reqConf = REQUEST_STATUS[item.reqStatus] || REQUEST_STATUS.requested;
+                const prodConf = PROD_STATUS[item.prodStatus] || PROD_STATUS.waiting;
+                const animClass = animationsEnabled ? 'row-animate' : '';
+                const isRejectedOrCancelled = item.reqStatus === 'rejected' || item.prodStatus === 'cancelled';
+
+                return `
+                    <tr class="group hover:bg-charcoal-750/60 transition-colors ${isRejectedOrCancelled ? 'opacity-65' : ''}"
+                        draggable="true"
+                        data-id="${item.id}"
+                        ondragstart="handleDragStart(event, '${item.id}')"
+                        ondragover="handleDragOver(event)"
+                        ondragleave="handleDragLeave(event)"
+                        ondrop="handleDrop(event, '${item.id}')"
+                        ondragend="handleDragEnd(event)">
+
+                        <!-- Col 1: Drag Handle + Order Number -->
+                        <td class="py-2.5 pl-3.5 pr-2 text-center select-none cursor-grab active:cursor-grabbing">
+                            <div class="${animClass} inline-flex items-center justify-center gap-1 text-zinc-500 group-hover:text-zinc-300">
+                                <i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i>
+                                <span class="text-xs font-semibold font-mono text-zinc-400">#${globalIdx}</span>
+                            </div>
+                        </td>
+
+                        <!-- Col 2: Compact 44x44 Thumbnail -->
+                        <td class="py-2.5 px-2">
+                            <div class="${animClass}">
+                                ${item.image ? `
+                                    <button type="button" onclick="openLightbox('${item.id}')" title="คลิกเพื่อดูรูปใหญ่"
+                                        class="w-11 h-11 rounded-lg bg-charcoal-900 border border-charcoal-700 overflow-hidden block relative group/img focus:outline-none">
+                                        <img src="${item.image}" alt="" onerror="this.style.display='none'" class="w-full h-full object-cover group-hover/img:scale-110 transition duration-300">
+                                    </button>
+                                ` : `
+                                    <button type="button" onclick="openEditModal('${item.id}')" title="คลิกเพื่อเพิ่มรูปสินค้า"
+                                        class="w-11 h-11 rounded-lg bg-charcoal-900/80 border border-dashed border-charcoal-700 hover:border-zinc-500 flex items-center justify-center text-zinc-600 hover:text-zinc-400 transition">
+                                        <i data-lucide="image" class="w-4 h-4"></i>
+                                    </button>
+                                `}
+                            </div>
+                        </td>
+
+                        <!-- Col 3: Product Name, Shop & Quick Note -->
+                        <td class="py-2.5 px-3">
+                            <div class="${animClass} space-y-0.5">
+                                <div class="flex items-center gap-2">
+                                    <span onclick="openEditModal('${item.id}')" class="font-medium text-zinc-100 hover:text-sky-300 cursor-pointer transition line-clamp-1 ${isRejectedOrCancelled ? 'line-through text-zinc-400' : ''}">
+                                        ${escapeHtml(item.name)}
+                                    </span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-400">
+                                    ${item.shop ? `
+                                        <span class="inline-flex items-center gap-1 text-zinc-400">
+                                            <i data-lucide="store" class="w-3 h-3 text-zinc-500"></i>
+                                            ${escapeHtml(item.shop)}
+                                        </span>
+                                    ` : ''}
+                                    ${item.note ? `
+                                        <span class="inline-flex items-center gap-1 text-zinc-500 truncate max-w-[260px]">
+                                            <i data-lucide="sticky-note" class="w-3 h-3 text-zinc-600"></i>
+                                            ${escapeHtml(item.note)}
+                                        </span>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        </td>
+
+                        <!-- Col 4: Request Status Dropdown Pill -->
+                        <td class="py-2.5 px-3">
+                            <div class="${animClass} relative inline-block w-full max-w-[165px]">
+                                <span class="w-1.5 h-1.5 rounded-full ${reqConf.dot} absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></span>
+                                <select onchange="updateItemStatus('${item.id}', 'reqStatus', this.value)" aria-label="สถานะขอสินค้า"
+                                    class="pill-select w-full pl-6 pr-6 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition focus:outline-none ${reqConf.badge}">
+                                    ${Object.entries(REQUEST_STATUS).map(([k, v]) => `
+                                        <option value="${k}" ${item.reqStatus === k ? 'selected' : ''} class="bg-charcoal-800 text-zinc-100">${v.label}</option>
+                                    `).join('')}
+                                </select>
+                                <i data-lucide="chevron-down" class="w-3 h-3 opacity-70 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            </div>
+                        </td>
+
+                        <!-- Col 5: Production Status Dropdown Pill -->
+                        <td class="py-2.5 px-3">
+                            <div class="${animClass} relative inline-block w-full max-w-[145px]">
+                                <span class="w-1.5 h-1.5 rounded-full ${prodConf.dot} absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></span>
+                                <select onchange="updateItemStatus('${item.id}', 'prodStatus', this.value)" aria-label="สถานะถ่ายและตัด"
+                                    class="pill-select w-full pl-6 pr-6 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition focus:outline-none ${prodConf.badge}">
+                                    ${Object.entries(PROD_STATUS).map(([k, v]) => `
+                                        <option value="${k}" ${item.prodStatus === k ? 'selected' : ''} class="bg-charcoal-800 text-zinc-100">${v.label}</option>
+                                    `).join('')}
+                                </select>
+                                <i data-lucide="chevron-down" class="w-3 h-3 opacity-70 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            </div>
+                        </td>
+
+                        <!-- Col 6: Quick Row Actions -->
+                        <td class="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center justify-end gap-1">
+                                <button onclick="openEditModal('${item.id}')" title="แก้ไขรายละเอียด"
+                                    class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-charcoal-700 transition">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="duplicateItem('${item.id}')" title="ทำซ้ำรายการ"
+                                    class="p-1.5 rounded-lg text-zinc-400 hover:text-sky-300 hover:bg-charcoal-700 transition">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="deleteItem('${item.id}')" title="ลบรายการ"
+                                    class="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-charcoal-700 transition">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // --- Quick Add Handler ---
+        function handleQuickImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            compressImage(file, (base64) => {
+                quickAddBase64 = base64;
+                const preview = document.getElementById('quickImgPreview');
+                const icon = document.getElementById('quickImgIcon');
+                preview.src = base64;
+                preview.classList.remove('hidden');
+                icon.classList.add('hidden');
+            });
+        }
+
+        function handleQuickAdd(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('quickName');
+            const shopInput = document.getElementById('quickShop');
+            const reqSelect = document.getElementById('quickReqStatus');
+            const prodSelect = document.getElementById('quickProdStatus');
+
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            const newItem = {
+                id: 'row-' + Date.now(),
+                name,
+                shop: shopInput.value.trim(),
+                reqStatus: reqSelect.value,
+                prodStatus: prodSelect.value,
+                note: '',
+                image: quickAddBase64
+            };
+
+            items.unshift(newItem);
+            saveState();
+
+            // Reset Quick Add inputs
+            nameInput.value = '';
+            shopInput.value = '';
+            quickAddBase64 = '';
+            document.getElementById('quickImgFile').value = '';
+            document.getElementById('quickImgPreview').classList.add('hidden');
+            document.getElementById('quickImgIcon').classList.remove('hidden');
+
+            renderAll();
+            showToast(`เพิ่ม "${name}" ลงตารางแล้ว`, 'plus-circle', 'text-sky-400');
+        }
+
+        // --- Smart Status Update ---
+        function updateItemStatus(id, field, value) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            item[field] = value;
+
+            // Helpful workflow automation:
+            // If user marks Request Status as "ได้รับของแล้ว" while Production is still "รอของ", auto-advance to "เตรียมถ่าย"
+            if (field === 'reqStatus' && value === 'received' && item.prodStatus === 'waiting') {
+                item.prodStatus = 'ready';
+                showToast('ได้รับของแล้ว! เปลี่ยนคิวเป็น "เตรียมถ่าย" ให้อัตโนมัติ', 'sparkles', 'text-cyan-400');
+            } else if (field === 'reqStatus' && value === 'rejected') {
+                item.prodStatus = 'cancelled';
+                showToast('อัปเดตสถานะเป็น "ถูกปฏิเสธ"', 'x-circle', 'text-rose-400');
+            } else {
+                const label = field === 'reqStatus' ? REQUEST_STATUS[value].label : PROD_STATUS[value].label;
+                showToast(`อัปเดตเป็น "${label}"`, 'check-circle-2', 'text-emerald-400');
+            }
+
+            saveState();
+            renderAll();
+        }
+
+        // --- Row Actions (Duplicate / Delete / Edit) ---
+        function duplicateItem(id) {
+            const idx = items.findIndex(i => i.id === id);
+            if (idx === -1) return;
+            const copy = {
+                ...items[idx],
+                id: 'row-' + Date.now(),
+                name: items[idx].name + ' (สำเนา)'
+            };
+            items.splice(idx + 1, 0, copy);
+            saveState();
+            renderAll();
+            showToast('ทำซ้ำรายการเรียบร้อย', 'copy', 'text-sky-400');
+        }
+
+        function deleteItem(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+            items = items.filter(i => i.id !== id);
+            saveState();
+            renderAll();
+            showToast(`ลบ "${item.name}" ออกแล้ว`, 'trash-2', 'text-rose-400');
+        }
+
+        // --- Edit Modal ---
+        function openEditModal(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('editId').value = item.id;
+            document.getElementById('editName').value = item.name;
+            document.getElementById('editShop').value = item.shop || '';
+            document.getElementById('editReqStatus').value = item.reqStatus;
+            document.getElementById('editProdStatus').value = item.prodStatus;
+            document.getElementById('editNote').value = item.note || '';
+
+            if (item.image && item.image.startsWith('data:')) {
+                modalEditBase64 = item.image;
+                document.getElementById('editImgUrl').value = '';
+            } else {
+                modalEditBase64 = '';
+                document.getElementById('editImgUrl').value = item.image || '';
+            }
+            setModalImagePreview(item.image || '');
+
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+        }
+
+        function handleModalImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            compressImage(file, (base64) => {
+                modalEditBase64 = base64;
+                document.getElementById('editImgUrl').value = '';
+                setModalImagePreview(base64);
+            });
+        }
+
+        function handleModalUrlInput(url) {
+            modalEditBase64 = '';
+            setModalImagePreview(url.trim());
+        }
+
+        function setModalImagePreview(src) {
+            const img = document.getElementById('editImgPreview');
+            const placeholder = document.getElementById('editImgPlaceholder');
+            if (src) {
+                img.src = src;
+                img.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+            } else {
+                img.src = '';
+                img.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+            }
+        }
+
+        function handleEditSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('editId').value;
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            item.name = document.getElementById('editName').value.trim();
+            item.shop = document.getElementById('editShop').value.trim();
+            item.reqStatus = document.getElementById('editReqStatus').value;
+            item.prodStatus = document.getElementById('editProdStatus').value;
+            item.note = document.getElementById('editNote').value.trim();
+            item.image = modalEditBase64 || document.getElementById('editImgUrl').value.trim() || '';
+
+            saveState();
+            renderAll();
+            closeEditModal();
+            showToast('บันทึกการแก้ไขเรียบร้อย', 'check-circle-2', 'text-emerald-400');
+        }
+
+        // --- Drag & Drop Reordering ---
+        function handleDragStart(e, id) {
+            draggedId = id;
+            e.currentTarget.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            const row = e.currentTarget;
+            if (row.dataset.id === draggedId) return;
+
+            const rect = row.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            row.classList.remove('drag-over-top', 'drag-over-bottom');
+            if (e.clientY < midY) {
+                row.classList.add('drag-over-top');
+            } else {
+                row.classList.add('drag-over-bottom');
+            }
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drag-over-top', 'drag-over-bottom');
+        }
+
+        function handleDrop(e, targetId) {
+            e.preventDefault();
+            const row = e.currentTarget;
+            const isTop = row.classList.contains('drag-over-top');
+            row.classList.remove('drag-over-top', 'drag-over-bottom');
+
+            if (!draggedId || draggedId === targetId) return;
+
+            const fromIndex = items.findIndex(i => i.id === draggedId);
+            if (fromIndex === -1) return;
+
+            const [moved] = items.splice(fromIndex, 1);
+            let toIndex = items.findIndex(i => i.id === targetId);
+            if (!isTop) toIndex += 1;
+
+            items.splice(toIndex, 0, moved);
+            saveState();
+            renderAll();
+            showToast(`ย้าย "${moved.name}" ไปลำดับ #${toIndex + 1}`, 'arrow-up-down', 'text-sky-400');
+        }
+
+        function handleDragEnd(e) {
+            e.currentTarget.classList.remove('dragging');
+            document.querySelectorAll('tr').forEach(r => r.classList.remove('drag-over-top', 'drag-over-bottom'));
+            draggedId = null;
+        }
+
+        // --- Lightbox ---
+        function openLightbox(id) {
+            const item = items.find(i => i.id === id);
+            if (!item || !item.image) return;
+            document.getElementById('lightboxImg').src = item.image;
+            document.getElementById('lightboxCaption').textContent = `${item.name}${item.shop ? ' • ' + item.shop : ''}`;
+            document.getElementById('imageLightbox').classList.remove('hidden');
+        }
+
+        function closeLightbox() {
+            document.getElementById('imageLightbox').classList.add('hidden');
+        }
+
+        // --- Toggle Animations ---
+        function toggleAnimations() {
+            animationsEnabled = !animationsEnabled;
+            localStorage.setItem(ANIM_KEY, animationsEnabled);
+            document.getElementById('animBtnText').textContent = animationsEnabled ? 'อนิเมชั่น: เปิด' : 'อนิเมชั่น: ปิด';
+            renderTable();
+        }
+
+        // --- Backup / Export / Import ---
+        function toggleBackupMenu() {
+            document.getElementById('backupMenu').classList.toggle('hidden');
+        }
+
+        function exportData() {
+            const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tiktok-affiliate-table-${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            toggleBackupMenu();
+            showToast('ดาวน์โหลดไฟล์สำรองข้อมูลแล้ว', 'download', 'text-sky-400');
+        }
+
+        function importData(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (Array.isArray(parsed)) {
+                        items = parsed;
+                        saveState();
+                        renderAll();
+                        showToast('นำเข้าข้อมูลสำเร็จ!', 'check-circle-2', 'text-emerald-400');
+                    }
+                } catch (err) {
+                    showToast('ไฟล์ไม่ถูกต้อง', 'alert-circle', 'text-rose-400');
+                }
+            };
+            reader.readAsText(file);
+            toggleBackupMenu();
+        }
+
+        function resetDemoData() {
+            items = [...DEFAULT_ITEMS];
+            saveState();
+            renderAll();
+            toggleBackupMenu();
+            showToast('รีเซ็ตเป็นข้อมูลตัวอย่างแล้ว', 'rotate-ccw', 'text-amber-400');
+        }
+
+        // --- Helpers ---
+        function compressImage(file, callback) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX_SIZE = 450;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > h && w > MAX_SIZE) {
+                        h *= MAX_SIZE / w;
+                        w = MAX_SIZE;
+                    } else if (h > MAX_SIZE) {
+                        w *= MAX_SIZE / h;
+                        h = MAX_SIZE;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    callback(canvas.toDataURL('image/jpeg', 0.8));
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        let toastTimer;
+        function showToast(msg, icon = 'check-circle-2', color = 'text-emerald-400') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            const iconEl = document.getElementById('toastIcon');
+            iconEl.setAttribute('data-lucide', icon);
+            iconEl.className = `w-4 h-4 ${color}`;
+            lucide.createIcons();
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
